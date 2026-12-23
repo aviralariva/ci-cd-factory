@@ -1,0 +1,61 @@
+name: Generic Build & Test
+
+on:
+  workflow_call:
+    inputs:
+      runner_image:
+        type: string
+        default: 'alpine:latest'
+      install_command:
+        type: string
+        default: 'make install'
+      build_command:
+        type: string
+        default: 'make build'
+      test_command:
+        type: string
+        default: 'make test'
+      enable_build:
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    if: inputs.enable_build
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.runner_image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: ${{ inputs.install_command }}
+      - name: Build project
+        run: ${{ inputs.build_command }}
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: |
+            dist/
+            build/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.runner_image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: ${{ inputs.install_command }}
+      - name: Run tests
+        run: ${{ inputs.test_command }}
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 7

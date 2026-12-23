@@ -1,0 +1,76 @@
+name: Standard Container App Blueprint
+
+on:
+  workflow_call:
+    inputs:
+      runner_image:
+        type: string
+        default: 'alpine:latest'
+      deploy_image:
+        type: string
+        default: 'alpine:latest'
+      install_command:
+        type: string
+        default: 'make install'
+      build_command:
+        type: string
+        default: 'make build'
+      test_command:
+        type: string
+        default: 'make test'
+      enable_build:
+        type: boolean
+        default: true
+      fail_on_vulnerabilities:
+        type: boolean
+        default: false
+      enable_staging:
+        type: boolean
+        default: true
+      staging_url:
+        type: string
+        default: ''
+      prod_url:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  lint:
+    uses: deine-org/ci-cd-factory/.github/workflows/quality-lint.yml@v1.0.0
+
+  security:
+    uses: deine-org/ci-cd-factory/.github/workflows/security-baseline.yml@v1.0.0
+    secrets: inherit
+
+  build-and-test:
+    needs: [lint]
+    uses: deine-org/ci-cd-factory/.github/workflows/generic-build-test.yml@v1.0.0
+    with:
+      runner_image: ${{ inputs.runner_image }}
+      install_command: ${{ inputs.install_command }}
+      build_command: ${{ inputs.build_command }}
+      test_command: ${{ inputs.test_command }}
+      enable_build: ${{ inputs.enable_build }}
+
+  container:
+    needs: [build-and-test]
+    uses: deine-org/ci-cd-factory/.github/workflows/container-build.yml@v1.0.0
+    with:
+      fail_on_vulnerabilities: ${{ inputs.fail_on_vulnerabilities }}
+    secrets: inherit
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: [container, security]
+    uses: deine-org/ci-cd-factory/.github/workflows/generic-deploy.yml@v1.0.0
+    with:
+      deploy_image: ${{ inputs.deploy_image }}
+      enable_staging: ${{ inputs.enable_staging }}
+      staging_url: ${{ inputs.staging_url }}
+      prod_url: ${{ inputs.prod_url }}
+    secrets: inherit

@@ -1,0 +1,57 @@
+name: Generic Deploy
+
+on:
+  workflow_call:
+    inputs:
+      deploy_image:
+        type: string
+        default: 'alpine:latest'
+      enable_staging:
+        type: boolean
+        default: true
+      staging_command:
+        type: string
+        default: 'make deploy-staging'
+      prod_command:
+        type: string
+        default: 'make deploy-prod'
+      staging_url:
+        type: string
+        default: ''
+      prod_url:
+        type: string
+        default: ''
+
+jobs:
+  deploy-staging:
+    if: inputs.enable_staging && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.deploy_image }}
+    concurrency:
+      group: deploy-staging-${{ github.repository }}
+      cancel-in-progress: false
+    environment:
+      name: staging
+      url: ${{ inputs.staging_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Staging
+        run: ${{ inputs.staging_command }}
+
+  deploy-prod:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [deploy-staging]
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.deploy_image }}
+    concurrency:
+      group: deploy-prod-${{ github.repository }}
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ inputs.prod_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Production
+        run: ${{ inputs.prod_command }}

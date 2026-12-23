@@ -1,0 +1,36 @@
+name: Quality Lint
+
+on:
+  workflow_call:
+    inputs:
+      lint_yaml:
+        type: boolean
+        default: true
+      lint_dockerfile:
+        type: boolean
+        default: true
+
+jobs:
+  lint-yaml:
+    if: inputs.lint_yaml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run yamllint
+        run: |
+          docker run --rm -v "${PWD}:/data" pipelinecomponents/yamllint:latest \
+            yamllint -d "{extends: relaxed, rules: {line-length: {max: 140}}}" .
+
+  lint-dockerfile:
+    if: inputs.lint_dockerfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check if Dockerfile exists
+        id: check_docker
+        run: test -f Dockerfile && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "exists=false" >> "$GITHUB_OUTPUT"
+      - name: Run Hadolint
+        if: steps.check_docker.outputs.exists == 'true'
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
